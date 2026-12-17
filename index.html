@@ -135,7 +135,7 @@ main{padding:14px 0 100px;min-height:60vh}
       <div id="whoami"></div>
       <div class="sum">
         <div class="box card"><div class="k">Total spent</div><div class="v num" id="sTotal">—</div></div>
-        <div class="box card"><div class="k">Your position</div><div class="v num" id="sYou">—</div></div>
+        <div class="box card"><div class="k" id="sYouK">Your position</div><div class="v num" id="sYou">—</div><div class="mut num" id="sYouSub" style="font-size:11.5px;margin-top:3px"></div></div>
       </div>
       <div class="bar">
         <input id="q" type="search" placeholder="Search expenses" aria-label="Search expenses">
@@ -534,9 +534,18 @@ function renderExpenses(){
     $("#pickMe").onclick=whoAmISheet;
   }else w.innerHTML="";
   $("#sTotal").textContent=fmt(grandTotal(t));
-  var n=me?(Tt.net[me]||0):0,you=$("#sYou");
+  var you=$("#sYou"),yk=$("#sYouK"),ysub=$("#sYouSub");
+  var personal=me?(Tt.net[me]||0):0;
+  var hh=me?hhOf(t,me):null;
+  var hhMem=hh?hh.members.filter(function(id){return (t.members||[]).some(function(m){return m.id===id})}):[];
+  var hasHH=hhMem.length>1;
+  var n=hasHH?hhMem.reduce(function(a,id){return a+(Tt.net[id]||0)},0):personal;
+  if(yk)yk.textContent=hasHH?"Your household":"Your position";
   you.textContent=!me?"—":n>50?fmt(n)+" owed to you":n<-50?"you owe "+fmt(-n):"all settled";
   you.className="v num "+(n>50?"pos":n<-50?"neg":"");
+  if(ysub)ysub.textContent=(me&&hasHH)
+    ?("you: "+(personal>50?fmt(personal)+" to get":personal<-50?fmt(-personal)+" to pay":"settled"))
+    :"";
   var sel=$("#fcat");
   var want=allCats().length+1;
   if(sel.options.length!==want){
@@ -596,7 +605,8 @@ function renderBalances(){
     u.members.map(function(id){var mv=Tt.net[id]||0;
       return '<div class="mut num" style="font-size:11.5px;margin-top:3px">'+(u.hh?esc(memName(t,id))+" — ":"")+
         'paid '+esc(fmt(Tt.paid[id]||0))+' · share '+esc(fmt(Tt.share[id]||0))+
-        (u.hh?' · own '+(mv>0?"+":"")+esc(fmt(mv)):"")+'</div>'}).join("")+
+        (u.hh?' · '+(mv>50?esc(fmt(mv))+" to get":mv<-50?esc(fmt(-mv))+" to pay":"settled"):"")+'</div>'}).join("")+
+    (u.hh&&u.members.length>1?'<div class="mut" style="font-size:11px;margin-top:6px;opacity:.8">Combined for settling — they never pay each other.</div>':"")+
     '</div>'}).join("")
     :'<p class="mut" style="margin:0">Add members first.</p>')+'</div>'+
   '<div class="card" style="padding:14px;margin-bottom:12px"><h3 style="font-size:15px;margin-bottom:4px">Settle up</h3>'+
