@@ -541,10 +541,10 @@ function renderExpenses(){
   var hasHH=hhMem.length>1;
   var n=hasHH?hhMem.reduce(function(a,id){return a+(Tt.net[id]||0)},0):personal;
   if(yk)yk.textContent=hasHH?"Your household":"Your position";
-  you.textContent=!me?"—":n>50?fmt(n)+" owed to you":n<-50?"you owe "+fmt(-n):"all settled";
+  you.textContent=!me?"—":n>50?fmt(n)+" to get":n<-50?fmt(-n)+" to pay":"all settled";
   you.className="v num "+(n>50?"pos":n<-50?"neg":"");
   if(ysub)ysub.textContent=(me&&hasHH)
-    ?("you: "+(personal>50?fmt(personal)+" to get":personal<-50?fmt(-personal)+" to pay":"settled"))
+    ?("you alone · "+(personal>50?fmt(personal)+" to get":personal<-50?fmt(-personal)+" to pay":"settled"))
     :"";
   var sel=$("#fcat");
   var want=allCats().length+1;
@@ -605,7 +605,7 @@ function renderBalances(){
     u.members.map(function(id){var mv=Tt.net[id]||0;
       return '<div class="mut num" style="font-size:11.5px;margin-top:3px">'+(u.hh?esc(memName(t,id))+" — ":"")+
         'paid '+esc(fmt(Tt.paid[id]||0))+' · share '+esc(fmt(Tt.share[id]||0))+
-        (u.hh?' · '+(mv>50?esc(fmt(mv))+" to get":mv<-50?esc(fmt(-mv))+" to pay":"settled"):"")+'</div>'}).join("")+
+        ' · '+(mv>50?esc(fmt(mv))+" to get":mv<-50?esc(fmt(-mv))+" to pay":"settled")+'</div>'}).join("")+
     (u.hh&&u.members.length>1?'<div class="mut" style="font-size:11px;margin-top:6px;opacity:.8">Combined for settling — they never pay each other.</div>':"")+
     '</div>'}).join("")
     :'<p class="mut" style="margin:0">Add members first.</p>')+'</div>'+
