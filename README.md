@@ -1,0 +1,181 @@
+# SplitUp
+
+A shared trip-expense app you host yourself. Add members, log expenses by
+category, split them four different ways, and see who owes whom with the
+fewest transfers. Everyone on the trip opens one invite link and sees the
+same ledger, updating live.
+
+No app store, no accounts, no subscription. One folder of static files.
+
+---
+
+## What you get
+
+| | |
+|---|---|
+| **Trips** | Unlimited, each with its own members, icon, currency |
+| **Expenses** | 11 categories, date, notes, and **several payers on one bill** |
+| **Split modes** | Equally · Exact amounts · Percentage · Shares (2:1 for a couple vs a single) |
+| **Balances** | Net per person, plus the *minimum* set of transfers to settle |
+| **Settle up** | Mark a transfer paid and it is logged |
+| **Insights** | Per head, per day, category breakdown, biggest expenses |
+| **Live sync** | Everyone with the link, in real time |
+| **Offline** | Keeps working with no signal; syncs when you are back |
+| **Export** | Excel workbook (4 sheets), CSV, WhatsApp-ready summary |
+| **Install** | "Add to Home Screen" on Android and iPhone — opens like a real app |
+
+Rounding is done in paise/cents as whole numbers, so balances always
+add up to exactly zero. No drifting one-rupee errors.
+
+---
+
+## Part 1 — Put it online (10 minutes)
+
+### Using GitHub Pages (free)
+
+1. Create a new repository on GitHub, e.g. `splitup`. Make it **Public**
+   (GitHub Pages needs public on free accounts).
+2. Upload every file in this folder to the repository root:
+
+   ```
+   index.html
+   config.js
+   manifest.json
+   icon.svg
+   firestore.rules
+   README.md
+   ```
+
+   Web UI: **Add file → Upload files → drag them in → Commit**.
+
+   Or from a terminal:
+
+   ```bash
+   git init
+   git add .
+   git commit -m "SplitUp"
+   git branch -M main
+   git remote add origin https://github.com/<your-username>/splitup.git
+   git push -u origin main
+   ```
+
+3. In the repository: **Settings → Pages → Source: Deploy from a branch →
+   Branch: `main`, folder `/ (root)` → Save**.
+4. Wait about a minute. Your app is at:
+
+   ```
+   https://<your-username>.github.io/splitup/
+   ```
+
+That URL is the app. Open it on your phone and use **Add to Home Screen** —
+it gets its own icon and opens full-screen with no browser bars.
+
+> `firestore.rules` and `README.md` sitting in the repo are harmless;
+> they are just text files, never loaded by the app.
+
+**Other hosts:** Netlify (drag the folder onto netlify.com/drop),
+Cloudflare Pages, or Vercel all work the same way. It is plain static
+files — any web host will do.
+
+---
+
+## Part 2 — Turn on live sharing (5 minutes)
+
+Until you do this, the app works fine but stores everything in one
+browser, so friends cannot see your trip.
+
+Everything below is on Firebase's free tier. No card, no billing.
+A trip with a few thousand expenses will not come close to the limits.
+
+1. Go to <https://console.firebase.google.com> → **Create a project**.
+   Any name. You can turn Google Analytics **off**.
+2. **Build → Firestore Database → Create database** → *production mode* →
+   location `asia-south1` (Mumbai) if you are in India.
+3. **Build → Authentication → Get started → Sign-in method →
+   Anonymous → Enable → Save**.
+   (This is what lets friends use the app without making an account.)
+4. **Firestore Database → Rules** tab → select everything that is there,
+   delete it, paste the whole contents of `firestore.rules` → **Publish**.
+5. **Project settings** (gear icon, top left) → scroll to *Your apps* →
+   click the **`</>`** (Web) icon → nickname it → **Register app**.
+6. Firebase shows you a `firebaseConfig = { ... }` block. Copy your six
+   values into the matching lines in **`config.js`**, then commit and push
+   that file.
+
+Reload the app. The pill at the top right should read **live**.
+
+### Is it safe to put the Firebase keys in a public repo?
+
+Yes. Firebase web config values are public identifiers by design — every
+Firebase web app ships them in its JavaScript. What protects your data is
+the rules file from step 4, not secrecy of the keys.
+
+What the rules give you: a trip can only be opened by someone who has its
+random ID, i.e. someone you sent the invite link to, and nobody can list
+all the trips. The trade-off is the same one Tricount and Splitwise make
+with share links — **anyone holding the link can view and edit that trip**,
+so send it only to the people on the trip.
+
+---
+
+## Using it
+
+**Start a trip** → name it, pick an icon, type your friends' names one per
+line.
+
+**Invite them** → 🔗 in the top bar → *Copy link* or *WhatsApp*. They open
+it, tap their name (or type a new one), and they are in. Nothing to
+install, no sign-up.
+
+**Tell the app who you are** → the banner on the Expenses tab. That is how
+it knows whose "you owe ₹X" to show. It is stored on each person's own
+phone, so everyone sees their own position.
+
+**Add an expense** → amount, who paid, how to split. *Exact* is for an
+itemised bill, *Shares* is for "the couple counts as 2, I count as 1",
+*Percentage* for everything else. The share each person lands on is shown
+live as you type.
+
+**One bill, two payers?** Tap *Split the payment between several people*
+and enter what each person put in.
+
+**Settle up** → the Balances tab works out the fewest transfers. Tap
+*Mark paid* when the money actually moves.
+
+**Export** → ⋯ menu → Excel gives you four sheets: every expense with a
+column per person, balances, settle-up, and a category summary.
+
+---
+
+## Troubleshooting
+
+**Pill says `offline` / `this device`** — `config.js` is empty or one of
+the six values has a typo. Open the browser console (on a phone: use
+Chrome on a laptop against the same URL) and look for a Firebase error.
+
+**"Missing or insufficient permissions"** — step 4 (rules) or step 3
+(Anonymous sign-in) was skipped.
+
+**Invite link opens an empty app** — the friend opened it before you
+pushed `config.js`, or they opened a `file://` copy instead of the
+`https://` URL.
+
+**Testing on your laptop** — don't double-click `index.html`; browsers
+block module loading from `file://`. Run:
+
+```bash
+python3 -m http.server 8000
+```
+
+then open <http://localhost:8000>.
+
+---
+
+## Where your data lives
+
+In your own Firebase project, under `trips/{tripId}`, with `expenses` and
+`payments` as subcollections. You can see every row in the Firebase
+console, export it, or delete it. Nobody else — not a company, not me —
+has a copy.
+
+If you ever want out: ⋯ → Download Excel. That file is the whole trip.
