@@ -14,7 +14,7 @@ No app store, no accounts, no subscription. One folder of static files.
 | | |
 |---|---|
 | **Trips** | Unlimited, each with its own members, icon, currency |
-| **Expenses** | 11 categories, date, notes, and **several payers on one bill** |
+| **Expenses** | 11 built-in categories + **your own**, date, notes, and **several payers on one bill** |
 | **Split modes** | Equally · Exact amounts · Percentage · Shares (2:1 for a couple vs a single) |
 | **Balances** | Net per person, plus the *minimum* set of transfers to settle |
 | **Settle up** | Mark a transfer paid and it is logged |
@@ -138,6 +138,28 @@ live as you type.
 
 **One bill, two payers?** Tap *Split the payment between several people*
 and enter what each person put in.
+
+**Your own categories.** Members tab → *Categories* → **New category** →
+name it (Alcohol, Permits, Tips), pick an icon and a colour. It then
+appears in the expense editor, the filter dropdown, the Insights
+breakdown and the Excel export, colour-coded throughout. You can also
+create one without leaving the expense editor: tap the dashed **+ New**
+chip at the end of the category row. Categories are per trip, and a
+category in use can't be deleted until those expenses are moved.
+
+**Couples and families → Households.** Members tab → *Households* →
+**New household** → tick the people who share one purse (e.g. Dharani +
+Priya). Everyone still gets their own individual share on every expense,
+but money owed *inside* a household cancels out, and Settle up shows one
+line per household instead of per person.
+
+The Balances tab then has a **By household / Per person** toggle. The
+household view shows the group's net position with each member's own
+figures underneath, so you can still see who actually paid what. Marking
+a household transfer paid pre-fills the two people with the largest
+balances, and you can change either before saving.
+
+Households are optional — skip them and the app behaves exactly as before.
 
 **Settle up** → the Balances tab works out the fewest transfers. Tap
 *Mark paid* when the money actually moves.

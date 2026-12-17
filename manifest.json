@@ -1,15 +1,25 @@
 {
-  "name": "SplitUp — Shared trip expenses",
+  "name": "SplitUp \u2014 Shared trip expenses",
   "short_name": "SplitUp",
   "description": "Split trip expenses with friends. Live shared ledger, invite links, Excel export.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#f5f4f0",
-  "theme_color": "#0f766e",
+  "background_color": "#f6f7f6",
+  "theme_color": "#0d9488",
   "icons": [
-    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
-    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
   ]
 }
