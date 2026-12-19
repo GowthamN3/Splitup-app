@@ -236,6 +236,16 @@ html[data-t="dark"] .btn:not(.ghost):not(.danger){color:#06201c}
 .inp{transition:border-color .14s,box-shadow .14s}
 .inp:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 18%,transparent)}
 input[type=checkbox]{accent-color:var(--acc)}
+/* trip rows with their own delete */
+.triprow{display:flex;align-items:center;gap:2px;margin-bottom:10px;padding-right:10px}
+.triprow .tripcard{flex:1;min-width:0;margin:0;background:none;border:0;box-shadow:none;border-radius:var(--r)}
+.triprow .iconbtn{background:none;border:0;opacity:.55}
+.triprow .iconbtn:active{opacity:1}
+/* keep the add button out of the way while reading */
+main{padding-bottom:124px}
+#fab{transition:transform .24s cubic-bezier(.2,.8,.2,1),opacity .2s ease}
+#fab:active{transform:scale(.96)}
+#fab.tuck{transform:translateY(150%);opacity:0;pointer-events:none}
 </style>
 <script src="config.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -275,7 +285,7 @@ function todayISO(){var d=new Date();return new Date(d.getTime()-d.getTimezoneOf
 
 /* ---------------- state ---------------- */
 var LK={local:"splitup.local",joined:"splitup.joined",me:"splitup.me",theme:"splitup.theme"};
-var App={view:"home",tab:"expenses",q:"",fcat:"",T:null,list:[],me:{},theme:"auto",unsub:[],ready:false,balView:"hh"};
+var App={view:"home",tab:"expenses",q:"",fcat:"",T:null,list:[],me:{},theme:"auto",unsub:[],ready:false,balView:"hh",openCats:{}};
 var draft=null,sheetKind=null,db=null,FS=null,authUid=null;
 
 function lsGet(k,d){try{var v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}
@@ -492,6 +502,21 @@ async function openTrip(id){
   render();
 }
 function inviteLink(id){return location.origin+location.pathname+"?t="+encodeURIComponent(id)}
+function deleteTripFlow(row){
+  confirmBox("Delete "+row.name+"?",
+    CLOUD?"This removes the trip for everyone in it. Expenses, members and wallets all go.":"All its expenses, members and wallets go with it.",
+    "Delete trip",async function(){
+      if(CLOUD&&db){try{
+        var ex=await FS.getDocs(subRef(row.id,"expenses"));await Promise.all(ex.docs.map(function(d){return FS.deleteDoc(d.ref)}));
+        var pm=await FS.getDocs(subRef(row.id,"payments"));await Promise.all(pm.docs.map(function(d){return FS.deleteDoc(d.ref)}));
+        await FS.deleteDoc(tripRef(row.id));
+      }catch(e){toast("Could not delete on the server")}}
+      App.list=App.list.filter(function(x){return x.id!==row.id});persistList();
+      if(App.me)delete App.me[row.id];saveMe();
+      if(App.T&&App.T.id===row.id)goHome();else render();
+      toast("Trip deleted");
+    });
+}
 
 function render(){
   document.documentElement.dataset.t=App.theme==="auto"?(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):App.theme;
@@ -499,6 +524,7 @@ function render(){
   var onTrip=App.view==="trip"&&T();
   $("#tabs").classList.toggle("hide",!onTrip);
   $("#fab").classList.toggle("on",!!onTrip);
+  if(onTrip)$("#fab").classList.remove("tuck");
   $("#backBtn").classList.toggle("hide",App.view==="home");
   $("#shareBtn").classList.toggle("hide",!onTrip);
   $("#hdr").textContent=onTrip?T().name:(CFG.appName||"SplitUp");
@@ -517,13 +543,17 @@ function renderHome(){
   var box=$("#tripList");
   box.innerHTML=App.list.length?App.list.map(function(t){
     var sub=t.note||((t.members||[]).length?(t.members.length+" members"):"Tap to open");
-    return '<button class="tripcard card" data-open="'+esc(t.id)+'"><div class="em">'+esc(t.emoji||"🏕️")+'</div>'+
-      '<div class="mid"><div class="nm">'+esc(t.name)+'</div><div class="sub">'+esc(sub)+'</div></div><div class="ch">›</div></button>'}).join("")
+    return '<div class="card triprow"><button class="tripcard" data-open="'+esc(t.id)+'"><div class="em">'+esc(t.emoji||"🏕️")+'</div>'+
+      '<div class="mid"><div class="nm">'+esc(t.name)+'</div><div class="sub">'+esc(sub)+'</div></div><div class="ch">›</div></button>'+
+      '<button class="iconbtn" data-deltrip="'+esc(t.id)+'" aria-label="Delete '+esc(t.name)+'">&#128465;</button></div>'}).join("")
     :'<div class="card"><div class="empty"><div class="big">🧳</div><b>No trips yet</b>Start one below, or join a friend\'s with their invite link.</div></div>';
   $("#modeNote").textContent=CLOUD
     ?"Shared mode — everyone with the invite link sees the same live ledger."
     :"This device only. Add your Firebase keys to config.js to share trips live with friends.";
   $$("[data-open]").forEach(function(b){b.onclick=function(){openTrip(b.dataset.open)}});
+  $$("[data-deltrip]").forEach(function(b){b.onclick=function(){
+    var row=App.list.filter(function(x){return x.id===b.dataset.deltrip})[0];
+    if(row)deleteTripFlow(row)}});
 }
 
 function renderExpenses(){
@@ -540,7 +570,7 @@ function renderExpenses(){
   var hhMem=hh?hh.members.filter(function(id){return (t.members||[]).some(function(m){return m.id===id})}):[];
   var hasHH=hhMem.length>1;
   var n=hasHH?hhMem.reduce(function(a,id){return a+(Tt.net[id]||0)},0):personal;
-  if(yk)yk.textContent=hasHH?"Your household":"Your position";
+  if(yk)yk.textContent=hasHH?"Your wallet":"Your position";
   you.textContent=!me?"—":n>50?fmt(n)+" to get":n<-50?fmt(-n)+" to pay":"all settled";
   you.className="v num "+(n>50?"pos":n<-50?"neg":"");
   if(ysub)ysub.textContent=(me&&hasHH)
@@ -592,13 +622,13 @@ function renderBalances(){
   var mx=Math.max.apply(null,[1].concat(units.map(function(u){return Math.abs(net[u.id]||0)})));
   var pays=(t.payments||[]).slice().sort(function(a,b){return (b.date||"").localeCompare(a.date||"")});
   var toggle=hhs.length?('<div class="seg" style="margin-bottom:12px">'+
-      '<button data-bv="hh" aria-pressed="'+byHH+'">By household</button>'+
+      '<button data-bv="hh" aria-pressed="'+byHH+'">By wallet</button>'+
       '<button data-bv="person" aria-pressed="'+(!byHH)+'">Per person</button></div>'):"";
   $("#p-balances").innerHTML=toggle+
   '<div class="card" style="padding:14px;margin-bottom:12px"><h3 style="font-size:15px;margin-bottom:10px">Net position</h3>'+
   (units.length?units.map(function(u){var v=net[u.id]||0;
     return '<div style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;font-size:14px;gap:8px">'+
-    '<b>'+esc(u.name)+(u.hh?' <span class="mut" style="font-weight:500;font-size:11.5px">household</span>':"")+'</b>'+
+    '<b>'+esc(u.name)+(u.hh?' <span class="mut" style="font-weight:500;font-size:11.5px">shared wallet</span>':"")+'</b>'+
     '<span class="num '+(v>50?"pos":v<-50?"neg":"mut")+'" style="white-space:nowrap">'+(v>50?esc(fmt(v))+" to get":v<-50?esc(fmt(-v))+" to pay":"settled")+'</span></div>'+
     '<div style="height:7px;border-radius:99px;background:var(--surf2);margin-top:5px;overflow:hidden;display:flex;justify-content:'+(v<0?"flex-start":"flex-end")+'">'+
     '<i style="display:block;height:100%;width:'+(Math.abs(v)/mx*100).toFixed(1)+'%;background:'+(v>50?"var(--pos)":v<-50?"var(--neg)":"transparent")+'"></i></div>'+
@@ -608,10 +638,13 @@ function renderBalances(){
         ' · '+(mv>50?esc(fmt(mv))+" to get":mv<-50?esc(fmt(-mv))+" to pay":"settled")+'</div>'}).join("")+
     (u.hh&&u.members.length>1?'<div class="mut" style="font-size:11px;margin-top:6px;opacity:.8">Combined for settling — they never pay each other.</div>':"")+
     '</div>'}).join("")
-    :'<p class="mut" style="margin:0">Add members first.</p>')+'</div>'+
+    :'<p class="mut" style="margin:0">Add members first.</p>')+
+  (pays.length?'<div class="note" style="margin:12px 0 0">'+((t.expenses||[]).length
+     ?'Includes '+esc(fmt(pays.reduce(function(a,p){return a+(p.amt||0)},0)))+' of payments already recorded below.'
+     :'There are no expenses left. These balances come only from the recorded payments below \u2014 delete those to reset everyone to zero.')+'</div>':"")+'</div>'+
   '<div class="card" style="padding:14px;margin-bottom:12px"><h3 style="font-size:15px;margin-bottom:4px">Settle up</h3>'+
   '<p class="mut" style="margin:0 0 10px;font-size:12.5px">'+(byHH
-     ? "Fewest transfers between households. Money owed inside a household is ignored."
+     ? "Fewest transfers between wallets. Money owed inside a shared wallet is ignored."
      : "Fewest possible transfers to clear everything.")+'</p>'+
   (tx.length?tx.map(function(x,i){
     var uf=unitBy(units,x.from),ut=unitBy(units,x.to);
@@ -623,12 +656,16 @@ function renderBalances(){
   (pays.length?pays.map(function(p){return '<div class="mrow"><div class="nm">'+esc(memName(t,p.from))+' &rarr; '+esc(memName(t,p.to))+
     '<small class="mut" style="display:block;font-weight:400;font-size:12px">'+esc(dateLabel(p.date))+'</small></div>'+
     '<b class="num">'+esc(fmt(p.amt))+'</b><button class="iconbtn" data-delpay="'+esc(p.id)+'" aria-label="Delete payment">&#128465;</button></div>'}).join("")
-    :'<p class="mut" style="margin:0;font-size:13.5px">None yet. Marking a transfer as paid logs it here.</p>')+'</div>';
+    :'<p class="mut" style="margin:0;font-size:13.5px">None yet. Marking a transfer as paid logs it here.</p>')+
+  (pays.length?'<button class="btn ghost" id="clearpays" style="width:100%;margin-top:12px">Clear all payments</button>':"")+'</div>';
   $$("[data-bv]").forEach(function(b){b.onclick=function(){App.balView=b.dataset.bv;render()}});
   $$("[data-settle]").forEach(function(b){b.onclick=function(){
     var x=tx[+b.dataset.settle],uf=unitBy(units,x.from),ut=unitBy(units,x.to);
     paySheet(repOf(uf,Tt,true),repOf(ut,Tt,false),x.amt)}});
   $$("[data-delpay]").forEach(function(b){b.onclick=function(){delPayment(b.dataset.delpay);toast("Payment removed")}});
+  if($("#clearpays"))$("#clearpays").onclick=function(){
+    confirmBox("Clear all payments?","The "+pays.length+" recorded payment"+(pays.length>1?"s":"")+" will be removed. Expenses are not touched.","Clear",function(){
+      pays.forEach(function(p){delPayment(p.id)});toast("Payments cleared")})};
 }
 function paySheet(from,to,amt){
   var t=T();
@@ -659,18 +696,41 @@ function renderInsights(){
   '<div class="box card"><div class="k">Per head</div><div class="v num" style="font-size:17px">'+(ms.length?esc(fmt(Math.round(tot/ms.length))):"—")+'</div></div>'+
   '<div class="box card"><div class="k">Per day</div><div class="v num" style="font-size:17px">'+(nd?esc(fmt(Math.round(tot/nd))):"—")+'</div></div></div>'+
   '<div class="card" style="padding:14px;margin-bottom:12px"><h3 style="font-size:15px;margin-bottom:12px">Where the money went</h3>'+
-  (cats.length?cats.map(function(c){return '<div style="margin-bottom:11px"><div style="display:flex;justify-content:space-between;font-size:14px;margin-bottom:5px">'+
-    '<span>'+CAT(c[0]).e+" "+esc(CAT(c[0]).n)+'</span><span class="num"><b>'+esc(fmt(c[1]))+'</b> <span class="mut">'+(c[1]/tot*100).toFixed(0)+'%</span></span></div>'+
-    '<div style="height:8px;border-radius:99px;background:var(--surf2);overflow:hidden"><i style="display:block;height:100%;width:'+(c[1]/cats[0][1]*100).toFixed(1)+'%;background:'+CAT(c[0]).c+'"></i></div></div>'}).join("")
+  (cats.length?cats.map(function(c){
+    var k=c[0],ct=CAT(k),open=!!App.openCats[k];
+    var items=ex.filter(function(e){return e.cat===k}).slice().sort(function(a,b){
+      return (b.date||"").localeCompare(a.date||"")||(b.created||0)-(a.created||0)});
+    return '<div style="margin-bottom:11px">'+
+    '<button data-cx="'+esc(k)+'" style="width:100%;text-align:left;padding:0;display:block">'+
+      '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:14px;margin-bottom:5px">'+
+        '<span>'+ct.e+" "+esc(ct.n)+' <span class="mut" style="font-size:10px">'+(open?"\u25be":"\u25b8")+'</span></span>'+
+        '<span class="num" style="white-space:nowrap"><b>'+esc(fmt(c[1]))+'</b> <span class="mut">'+(c[1]/tot*100).toFixed(0)+'%</span></span></div>'+
+      '<div style="height:8px;border-radius:99px;background:var(--surf2);overflow:hidden"><i style="display:block;height:100%;width:'+(c[1]/cats[0][1]*100).toFixed(1)+'%;background:'+ct.c+'"></i></div>'+
+    '</button>'+
+    (open?'<div style="margin:8px 0 2px;border-left:2px solid '+tint(ct.c,.45)+';padding-left:10px">'+
+      (items.length?items.map(function(e){
+        var payers=(e.payers||[]).map(function(p){return memName(t,p.id)}).join(" + ")||"\u2014";
+        var cnt=splitOf(e,t).size;
+        return '<div style="padding:7px 0;border-bottom:1px solid var(--line)">'+
+          '<div style="display:flex;justify-content:space-between;gap:8px;font-size:13.5px"><b>'+esc(e.desc||ct.n)+'</b>'+
+          '<span class="num">'+esc(fmt(e.amount))+'</span></div>'+
+          '<div class="mut" style="font-size:11.5px;margin-top:1px">'+esc(payers)+' paid \u00b7 '+esc(dateLabel(e.date))+' \u00b7 '+esc(modeLabel(e.mode))+' between '+cnt+'</div>'+
+          (e.notes?'<div class="mut" style="font-size:11.5px;font-style:italic">'+esc(e.notes)+'</div>':"")+'</div>'}).join("")
+        :'<p class="mut" style="margin:4px 0;font-size:12.5px">Nothing here.</p>')+
+      '<div class="mut num" style="font-size:11.5px;padding-top:7px">'+items.length+' expense'+(items.length===1?"":"s")+' \u00b7 '+esc(fmt(c[1]))+'</div>'+
+      '</div>':"")+
+    '</div>'}).join("")
     :'<p class="mut" style="margin:0">No expenses yet.</p>')+'</div>'+
   '<div class="card" style="padding:14px;margin-bottom:12px"><h3 style="font-size:15px;margin-bottom:10px">Paid vs share</h3>'+
   (ms.map(function(m){return '<div class="mrow"><div class="nm">'+esc(m.name)+'</div>'+
     '<div class="sh num">paid<br><b style="color:var(--text)">'+esc(fmt(Tt.paid[m.id]||0))+'</b></div>'+
     '<div class="sh num">share<br><b style="color:var(--text)">'+esc(fmt(Tt.share[m.id]||0))+'</b></div></div>'}).join("")||'<p class="mut" style="margin:0">Add members first.</p>')+'</div>'+
-  '<div class="card" style="padding:14px"><h3 style="font-size:15px;margin-bottom:10px">Biggest expenses</h3>'+
+  '<div class="card" style="padding:14px" id="bigx"><h3 style="font-size:15px;margin-bottom:10px">Biggest expenses</h3>'+
   (top.length?top.map(function(e){return '<div class="mrow"><div class="nm">'+CAT(e.cat).e+" "+esc(e.desc||CAT(e.cat).n)+
     '<small class="mut" style="font-weight:400;display:block;font-size:12px">'+esc(dateLabel(e.date))+'</small></div><b class="num">'+esc(fmt(e.amount))+'</b></div>'}).join("")
     :'<p class="mut" style="margin:0">No expenses yet.</p>')+'</div>';
+  $$("[data-cx]").forEach(function(b){b.onclick=function(){
+    var k=b.dataset.cx;App.openCats[k]=!App.openCats[k];renderInsights()}});
 }
 
 function renderPeople(){
@@ -690,13 +750,13 @@ function renderPeople(){
      '<button class="iconbtn" data-delcat="'+esc(c.k)+'" aria-label="Delete category">&#128465;</button></div>'}).join(""))||
      '<p class="mut" style="margin:0 0 4px;font-size:13px">None yet.</p>')+
   '<button class="btn ghost" id="addcat" style="width:100%;margin-top:12px">+ New category</button></div>'+
-  '<div class="card" style="padding:14px;margin-bottom:12px"><h3 style="font-size:15px;margin-bottom:4px">Households <span class="mut" style="font-weight:500;font-size:12px">optional</span></h3>'+
-  '<p class="mut" style="margin:0 0 10px;font-size:12.5px">Group a couple or a family. Everyone still gets their own share, but what they owe each other cancels out and Settle up shows one line for the group.</p>'+
+  '<div class="card" style="padding:14px;margin-bottom:12px"><h3 style="font-size:15px;margin-bottom:4px">Shared wallets <span class="mut" style="font-weight:500;font-size:12px">optional</span></h3>'+
+  '<p class="mut" style="margin:0 0 10px;font-size:12.5px">Put a couple or a family on one wallet. Everyone still gets their own share, but what they owe each other cancels out and Settle up shows a single line for the wallet.</p>'+
   (households(t).map(function(h){return '<div class="mrow"><button class="nm" style="text-align:left" data-hh="'+esc(h.id)+'">'+esc(h.name)+
      '<small class="mut" style="display:block;font-weight:400;font-size:12px">'+esc(h.members.map(function(id){return memName(t,id)}).join(" + "))+'</small></button>'+
-     '<button class="iconbtn" data-delhh="'+esc(h.id)+'" aria-label="Delete household">&#128465;</button></div>'}).join("")||
+     '<button class="iconbtn" data-delhh="'+esc(h.id)+'" aria-label="Delete shared wallet">&#128465;</button></div>'}).join("")||
      '<p class="mut" style="margin:0 0 4px;font-size:13px">None yet.</p>')+
-  '<button class="btn ghost" id="addhh" style="width:100%;margin-top:12px">+ New household</button></div>'+
+  '<button class="btn ghost" id="addhh" style="width:100%;margin-top:12px">+ New shared wallet</button></div>'+
   '<div class="card" style="padding:14px"><h3 style="font-size:15px;margin-bottom:10px">Trip settings</h3>'+
   '<label class="f"><span class="lb">Trip name</span><input class="inp" id="tn" value="'+esc(t.name)+'"></label>'+
   '<label class="f"><span class="lb">Short note</span><input class="inp" id="tnote" value="'+esc(t.note||"")+'" placeholder="Dec 2026, 5 riders"></label>'+
@@ -737,20 +797,13 @@ function renderPeople(){
   $$("[data-hh]").forEach(function(b){b.onclick=function(){hhSheet(b.dataset.hh)}});
   $$("[data-delhh]").forEach(function(b){b.onclick=function(){
     var h=households(t).filter(function(x){return x.id===b.dataset.delhh})[0];
-    confirmBox("Ungroup "+h.name+"?","Their balances go back to being separate. No expenses change.","Ungroup",function(){
-      setHouseholds((t.households||[]).filter(function(x){return x.id!==h.id}));toast("Ungrouped")})}});
+    confirmBox("Delete "+h.name+"?","Their balances go back to being separate. No expenses or members are removed.","Delete wallet",function(){
+      setHouseholds((t.households||[]).filter(function(x){return x.id!==h.id}));toast("Wallet deleted")})}});
   $("#tsave").onclick=function(){
     putTrip({name:$("#tn").value.trim()||t.name,note:$("#tnote").value.trim(),emoji:pickEmo,currency:$("#tc").value});
     toast("Saved")};
-  $("#tdel").onclick=function(){
-    confirmBox("Delete "+t.name+"?",CLOUD?"This removes it for everyone in the trip.":"All its expenses and members go with it.","Delete trip",async function(){
-      if(CLOUD&&db){try{
-        var ex=await FS.getDocs(subRef(t.id,"expenses"));await Promise.all(ex.docs.map(function(d){return FS.deleteDoc(d.ref)}));
-        var pm=await FS.getDocs(subRef(t.id,"payments"));await Promise.all(pm.docs.map(function(d){return FS.deleteDoc(d.ref)}));
-        await FS.deleteDoc(tripRef(t.id));
-      }catch(e){toast("Could not delete on the server")}}
-      App.list=App.list.filter(function(x){return x.id!==t.id});persistList();goHome();toast("Trip deleted")});
-  };
+  $("#tdel").onclick=function(){deleteTripFlow(t)};
+;
 }
 
 /* ---------------- custom categories ---------------- */
@@ -811,8 +864,8 @@ function hhSheet(id){
   var cur=id?households(t).filter(function(x){return x.id===id})[0]:null;
   var picked={};
   if(cur)cur.members.forEach(function(m){picked[m]=1});
-  openSheet("hh",'<h2>'+(cur?"Edit household":"New household")+'<button data-x>&#10005;</button></h2>'+
-   '<p class="mut" style="margin:0 0 12px;font-size:13px">Pick the people who share one purse. They keep their own shares, but what they owe each other is cancelled out.</p>'+
+  openSheet("hh",'<h2>'+(cur?"Edit shared wallet":"New shared wallet")+'<button data-x>&#10005;</button></h2>'+
+   '<p class="mut" style="margin:0 0 12px;font-size:13px">Pick the people who share one wallet. They keep their own shares, but what they owe each other is cancelled out.</p>'+
    '<label class="f"><span class="lb">Name</span><input class="inp" id="hhn" placeholder="Dharani &amp; Priya" value="'+esc(cur?cur.name:"")+'"></label>'+
    '<label class="f"><span class="lb">Members</span></label><div id="hhlist" style="margin:-6px 0 8px">'+
    (t.members||[]).map(function(m){
@@ -834,7 +887,7 @@ function hhSheet(id){
     list=list.map(function(h){if(h.id===hid){found=true;return{id:hid,name:name,members:mem}}return h});
     if(!found)list.push({id:hid,name:name,members:mem});
     list=list.filter(function(h){return (h.members||[]).length>1});
-    setHouseholds(list);closeSheet();toast(cur?"Household updated":"Household created");
+    setHouseholds(list);closeSheet();toast(cur?"Shared wallet updated":"Shared wallet created");
   };
 }
 
@@ -1181,7 +1234,7 @@ function exportXLSX(){
   var s1=XLSX.utils.aoa_to_sheet([[t.name],["Currency",t.currency,"Exported",todayISO()],[],r.head].concat(r.body));
   s1["!cols"]=[{wch:11},{wch:28},{wch:15},{wch:11},{wch:20},{wch:14},{wch:18}].concat(ms.map(function(){return{wch:13}}));
   XLSX.utils.book_append_sheet(wb,s1,"Expenses");
-  var s2=XLSX.utils.aoa_to_sheet([["Member","Household","Paid","Share","Net","Status"]].concat(ms.map(function(m){
+  var s2=XLSX.utils.aoa_to_sheet([["Member","Shared wallet","Paid","Share","Net","Status"]].concat(ms.map(function(m){
     var n=Tt.net[m.id]||0,h=hhOf(t,m.id);
     return [m.name,h?h.name:"",(Tt.paid[m.id]||0)/100,(Tt.share[m.id]||0)/100,n/100,n>50?"to receive":n<-50?"to pay":"settled"]})));
   s2["!cols"]=[{wch:20},{wch:20},{wch:12},{wch:12},{wch:12},{wch:12}];
@@ -1191,7 +1244,7 @@ function exportXLSX(){
     .concat(tx.map(function(x){var a=unitBy(solo,x.from),b2=unitBy(solo,x.to);return [a?a.name:"",b2?b2.name:"",x.amt/100]}));
   if(households(t).length){
     var hu=unitsOf(t),hNet=unitNets(hu,Tt),htx=simplify(hNet,hu);
-    s3rows.push([],["Settle up (by household)"],["From","To","Amount"]);
+    s3rows.push([],["Settle up (by shared wallet)"],["From","To","Amount"]);
     htx.forEach(function(x){var a=unitBy(hu,x.from),b2=unitBy(hu,x.to);s3rows.push([a?a.name:"",b2?b2.name:"",x.amt/100])});
   }
   s3rows.push([],["Payments already recorded"],["From","To","Amount","Date"]);
@@ -1212,7 +1265,17 @@ function exportXLSX(){
 }
 
 /* ---------------- wiring ---------------- */
-$$("#tabs button").forEach(function(b){b.onclick=function(){App.tab=b.dataset.tab;render()}});
+$$("#tabs button").forEach(function(b){b.onclick=function(){
+  App.tab=b.dataset.tab;lastSY=0;try{window.scrollTo(0,0)}catch(e){}render()}});
+var lastSY=0;
+window.addEventListener("scroll",function(){
+  var f=$("#fab");
+  if(!f||!f.classList.contains("on"))return;
+  var y=window.scrollY||document.documentElement.scrollTop||0;
+  if(y>150&&y>lastSY+8)f.classList.add("tuck");
+  else if(y<lastSY-8||y<=150)f.classList.remove("tuck");
+  lastSY=y;
+},{passive:true});
 $("#fab").onclick=function(){openExpense(null)};
 $("#backBtn").onclick=goHome;
 $("#shareBtn").onclick=shareSheet;

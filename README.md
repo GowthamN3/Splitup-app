@@ -147,22 +147,37 @@ create one without leaving the expense editor: tap the dashed **+ New**
 chip at the end of the category row. Categories are per trip, and a
 category in use can't be deleted until those expenses are moved.
 
-**Couples and families → Households.** Members tab → *Households* →
-**New household** → tick the people who share one purse (e.g. Dharani +
-Priya). Everyone still gets their own individual share on every expense,
-but money owed *inside* a household cancels out, and Settle up shows one
-line per household instead of per person.
+**Couples and families → Shared wallets.** Members tab → *Shared wallets*
+→ **New shared wallet** → tick the people who share one purse (e.g.
+Dharani + Priya). Everyone still gets their own individual share on every
+expense, but money owed *inside* a wallet cancels out, and Settle up shows
+one line per wallet instead of per person.
 
-The Balances tab then has a **By household / Per person** toggle. The
-household view shows the group's net position with each member's own
-figures underneath, so you can still see who actually paid what. Marking
-a household transfer paid pre-fills the two people with the largest
-balances, and you can change either before saving.
+The Balances tab then has a **By wallet / Per person** toggle. The wallet
+view shows the group's net position with each member's own figures
+underneath, so you can still see who actually paid what. Marking a wallet
+transfer paid pre-fills the two people with the largest balances, and you
+can change either before saving.
 
-Households are optional — skip them and the app behaves exactly as before.
+Shared wallets are optional — skip them and the app behaves exactly as
+before.
 
 **Settle up** → the Balances tab works out the fewest transfers. Tap
 *Mark paid* when the money actually moves.
+
+**Insights** → tap any category in *Where the money went* to expand it and
+see every expense in that category — what it was, who paid, when, and how
+it was split.
+
+**Deleting** → a trip has a 🗑 next to it on the home screen (and a Delete
+trip button in Members → Trip settings). Expenses are deleted by opening
+them and tapping Delete.
+
+**If balances look wrong after deleting expenses**, check *Payments
+recorded* at the bottom of the Balances tab. A payment you marked as paid
+keeps affecting balances even when the expenses behind it are gone — that
+is deliberate, since the money really moved. Delete the payment, or use
+**Clear all payments**, to reset everyone to zero.
 
 **Export** → ⋯ menu → Excel gives you four sheets: every expense with a
 column per person, balances, settle-up, and a category summary.
